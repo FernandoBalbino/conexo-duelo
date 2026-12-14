@@ -1,0 +1,259 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Server } from 'socket.io';
+import { Room } from './game.js';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
+const PORT = Number(process.env.PORT) || 3000;
+
+// ---------- arquivos estáticos ----------
+// Tudo já vem minificado e pré-comprimido (.br/.gz) do build local, então o
+// servidor só carrega na memória e entrega: quase zero CPU no Render.
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.woff2': 'font/woff2',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.json': 'application/json',
+  '.webmanifest': 'application/manifest+json',
+};
+const files = new Map();
+function load(dir, prefix = '') {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    const url = `${prefix}/${entry.name}`;
+    if (entry.isDirectory()) {
+      load(full, url);
+      continue;
+    }
+    if (/\.(br|gz)$/.test(entry.name)) continue;
+    const ext = path.extname(entry.name);
+    const f = {
+      body: fs.readFileSync(full),
+      type: TYPES[ext] || 'application/octet-stream',
+      cache: url.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+    };
+    if (fs.existsSync(`${full}.br`)) f.br = fs.readFileSync(`${full}.br`);
+    if (fs.existsSync(`${full}.gz`)) f.gz = fs.readFileSync(`${full}.gz`);
+    files.set(url, f);
+  }
+}
+load(ROOT);
+
+const ROUTES = { '/': '/index.html', '/professor': '/professor.html', '/tv': '/professor.html' };
+
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://x');
+  let p = decodeURIComponent(url.pathname);
+  if (p === '/healthz') {
+    res.writeHead(200, { 'content-type': 'text/plain' });
+    res.end('ok');
+    return;
+  }
+  if (/^\/[A-Za-z]{4}$/.test(p)) p = '/index.html'; // atalho: site.com/ABCD
+  p = ROUTES[p] || p;
+  const f = files.get(p);
+  if (!f || req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+    res.end('não encontrado');
+    return;
+  }
+  const accept = String(req.headers['accept-encoding'] || '');
+  const headers = { 'content-type': f.type, 'cache-control': f.cache, vary: 'accept-encoding' };
+  let body = f.body;
+  if (f.br && accept.includes('br')) {
+    body = f.br;
+    headers['content-encoding'] = 'br';
+  } else if (f.gz && accept.includes('gzip')) {
+    body = f.gz;
+    headers['content-encoding'] = 'gzip';
+  }
+  headers['content-length'] = body.length;
+  res.writeHead(200, headers);
+  res.end(req.method === 'HEAD' ? undefined : body);
+});
+
+// ---------- tempo real ----------
+const io = new Server(server, {
+  serveClient: false,
+  pingInterval: 20000,
+  pingTimeout: 25000,
+  maxHttpBufferSize: 1e4,
+  cors: { origin: false },
+});
+
+const rooms = new Map();
+const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+function newCode() {
+  for (let tries = 0; tries < 1000; tries++) {
+    let c = '';
+    for (let i = 0; i < 4; i++) c += LETTERS[Math.floor(Math.random() * LETTERS.length)];
+    if (!rooms.has(c)) return c;
+  }
+  throw new Error('sem códigos livres');
+}
+
+// Junta várias mudanças seguidas num único envio (economiza rede e CPU).
+const pending = new Set();
+function scheduleEmit(room) {
+  if (pending.has(room)) return;
+  pending.add(room);
+  setTimeout(() => {
+    pending.delete(room);
+    if (rooms.get(room.code) === room) io.to(room.code).emit('state', room.snapshot());
+  }, 40);
+}
+
+const ack = (fn, data) => {
+  if (typeof fn === 'function') fn(data);
+};
+
+io.on('connection', (socket) => {
+  // Limite simples de eventos por socket (evita clique-metralhadora).
+  let budget = 25;
+  const refill = setInterval(() => {
+    budget = 25;
+  }, 1000);
+  const allowed = () => budget-- > 0;
+
+  const roomOf = () => rooms.get(socket.data.code);
+  // Se o mesmo socket entra em outra sala, sai da anterior direito.
+  const detach = () => {
+    const room = roomOf();
+    if (!room) return;
+    socket.leave(room.code);
+    if (socket.data.host) room.hostSockets.delete(socket.id);
+    if (socket.data.playerId) room.leave(socket.data.playerId, socket.id);
+    socket.data = {};
+  };
+  const asHost = () => {
+    const room = roomOf();
+    return room && socket.data.host ? room : null;
+  };
+  const asPlayer = () => {
+    const room = roomOf();
+    return room && socket.data.playerId && room.players.has(socket.data.playerId) ? room : null;
+  };
+
+  socket.on('host:create', (config, cb) => {
+    if (!allowed()) return;
+    if (rooms.size >= 300) return ack(cb, { error: 'Servidor cheio, tente de novo em instantes' });
+    detach();
+    const room = new Room(newCode(), config, scheduleEmit);
+    rooms.set(room.code, room);
+    socket.data = { code: room.code, host: true };
+    room.hostSockets.add(socket.id);
+    socket.join(room.code);
+    ack(cb, { code: room.code, hostToken: room.hostToken });
+    scheduleEmit(room);
+  });
+
+  socket.on('host:resume', ({ code, hostToken } = {}, cb) => {
+    if (!allowed()) return;
+    const room = rooms.get(String(code || '').toUpperCase());
+    if (!room || room.hostToken !== hostToken) return ack(cb, { error: 'Sala não existe mais' });
+    detach();
+    socket.data = { code: room.code, host: true };
+    room.hostSockets.add(socket.id);
+    socket.join(room.code);
+    ack(cb, { ok: true });
+    scheduleEmit(room);
+  });
+
+  const hostAction = (event, fn) => {
+    socket.on(event, (payload, cb) => {
+      if (!allowed()) return;
+      const room = asHost();
+      if (!room) return ack(cb, { error: 'Sem permissão' });
+      const error = fn(room, payload || {});
+      ack(cb, error ? { error } : { ok: true });
+    });
+  };
+  hostAction('host:config', (room, cfg) => room.setConfig(cfg));
+  hostAction('host:start', (room) => room.start());
+  hostAction('host:next', (room) => room.next());
+  hostAction('host:endRound', (room) => room.forceEnd());
+  hostAction('host:finish', (room) => room.finish());
+  hostAction('host:restart', (room) => room.restart());
+  hostAction('host:kick', (room, { id }) => {
+    const p = room.kick(id);
+    if (!p) return;
+    for (const sid of p.sockets) {
+      const s = io.sockets.sockets.get(sid);
+      if (!s) continue;
+      s.emit('kicked');
+      s.leave(room.code);
+      s.data = {};
+    }
+  });
+
+  socket.on('player:join', ({ code, name } = {}, cb) => {
+    if (!allowed()) return;
+    const room = rooms.get(String(code || '').trim().toUpperCase());
+    if (!room) return ack(cb, { error: 'Sala não encontrada' });
+    detach();
+    const { player, error } = room.join(name, socket.id);
+    if (error) return ack(cb, { error });
+    socket.data = { code: room.code, playerId: player.id };
+    socket.join(room.code);
+    ack(cb, { code: room.code, playerId: player.id, token: player.token, name: player.name });
+  });
+
+  socket.on('player:resume', ({ code, playerId, token } = {}, cb) => {
+    if (!allowed()) return;
+    const room = rooms.get(String(code || '').toUpperCase());
+    const player = room?.resume(playerId, token, socket.id);
+    if (!player) return ack(cb, { error: 'Sessão expirada' });
+    socket.data = { code: room.code, playerId: player.id };
+    socket.join(room.code);
+    ack(cb, { code: room.code, playerId: player.id, name: player.name });
+  });
+
+  socket.on('duel:toggle', (idx) => {
+    if (!allowed()) return;
+    asPlayer()?.toggle(socket.data.playerId, idx);
+  });
+
+  socket.on('duel:ready', (ready) => {
+    if (!allowed()) return;
+    asPlayer()?.setReady(socket.data.playerId, ready);
+  });
+
+  socket.on('bet:place', ({ pair, amount } = {}, cb) => {
+    if (!allowed()) return;
+    const room = asPlayer();
+    if (!room) return ack(cb, { error: 'Sem sala' });
+    const error = room.bet(socket.data.playerId, pair, amount);
+    ack(cb, error ? { error } : { ok: true });
+  });
+
+  socket.on('disconnect', () => {
+    clearInterval(refill);
+    const room = roomOf();
+    if (!room) return;
+    if (socket.data.host) room.hostSockets.delete(socket.id);
+    if (socket.data.playerId) room.leave(socket.data.playerId, socket.id);
+  });
+});
+
+// Faxina: salas sem ninguém conectado por 1h, ou paradas há 5h, são apagadas.
+setInterval(() => {
+  const now = Date.now();
+  for (const [code, room] of rooms) {
+    const idle = now - room.lastActivity;
+    if ((room.socketCount === 0 && idle > 60 * 60e3) || idle > 5 * 60 * 60e3) {
+      room.clearTimers();
+      rooms.delete(code);
+    }
+  }
+}, 10 * 60e3).unref();
+
+server.listen(PORT, () => {
+  console.log(`Conexo Duelo em http://localhost:${PORT}  (${files.size} arquivos em memória)`);
+});
