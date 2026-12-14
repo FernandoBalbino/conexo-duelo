@@ -111,11 +111,32 @@ const VIEWS = {
         else cfg.themes.add(t.id);
         sfx.click();
         paint();
-        go.disabled = cfg.themes.size < 2;
+        refresh();
       };
+      k.paint = paint;
       paint();
       return k;
     });
+    // Estimativa de quantas rodadas dá para jogar sem repetir palavra:
+    // cada rodada usa 12 palavras de grupo + 6 coringas (que vêm de fora da
+    // seleção sempre que possível).
+    const ALL_WORDS = themes.reduce((n, t) => n + t.total, 0);
+    const freshTag = h('span.fresh');
+    const allBtn = h('button.all', { type: 'button' });
+    const refresh = () => {
+      const words = themes.filter((t) => cfg.themes.has(t.id)).reduce((n, t) => n + t.total, 0);
+      const est = Math.floor(words / (12 + (6 * words) / ALL_WORDS));
+      freshTag.replaceChildren('✨ ', h('b.num', {}, `~${est}`), ` rodada${est === 1 ? '' : 's'} sem repetir palavra`);
+      allBtn.textContent = cfg.themes.size === themes.length ? '✕ limpar' : '✓ todos';
+      go.disabled = cfg.themes.size < 2;
+    };
+    allBtn.onclick = () => {
+      const fill = cfg.themes.size !== themes.length;
+      cfg.themes = new Set(fill ? themes.map((t) => t.id) : []);
+      sfx.click();
+      keys.forEach((k) => k.paint());
+      refresh();
+    };
     const seg = (opts, key, suffix = '') => {
       const wrap = h('div.seg');
       const btns = opts.map((v) => h('button', { type: 'button', onclick: () => { cfg[key] = v; sfx.click(); paint(); } }, `${v}${suffix}`));
@@ -140,13 +161,14 @@ const VIEWS = {
       localStorage.setItem(STORE, JSON.stringify(session));
     };
     app.append(h('div.setup', {},
-      h('div.setup-head', {}, logo(), h('p.sub', {}, 'escolha os temas')),
+      h('div.setup-head', {}, logo(), h('p.sub', {}, 'escolha os temas'), h('div.setup-tools', {}, freshTag, allBtn)),
       h('div.themes', {}, keys),
       h('div.opts', {},
         h('div.opt', {}, h('span.lbl', {}, '⏱ tempo'), seg(ROUND_TIMES, 'roundTime', 's')),
         h('div.opt', {}, h('span.lbl', {}, '🔁 rodadas'), stepper),
         h('div.opt', {}, h('span.lbl', {}, h('span.chip-ico', { '--s': '18px' }), ' fichas'), seg(CHIP_OPTIONS, 'chips'))),
       h('div.setup-go', {}, go)));
+    refresh();
     primaryAction = () => !go.disabled && go.click();
     return {};
   },

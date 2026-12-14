@@ -27,6 +27,27 @@ for (let i = 0; i < 3000; i++) {
 }
 console.log('exemplo:', makeBoard(DEFAULT_THEMES, usage).words.join(', '));
 
+// 2b) Palavras não repetem na partida: os 2 tabuleiros da rodada nunca dividem
+// palavra, e só há repetição depois que os temas escolhidos se esgotam.
+function firstRepeat(sel) {
+  const use = new Map();
+  const wordUse = new Map();
+  for (let r = 1; r <= 30; r++) {
+    const before = new Set(wordUse.keys());
+    const a = makeBoard(sel, use, null, wordUse);
+    const bb = makeBoard(sel, use, a.themes, wordUse, new Set(a.words));
+    assert.equal(a.words.filter((w) => bb.words.includes(w)).length, 0, 'mesma palavra nos 2 tabuleiros');
+    assert.equal(new Set(bb.words).size, 9);
+    if ([...a.words, ...bb.words].some((w) => before.has(w))) return r;
+  }
+  return Infinity;
+}
+for (let t = 0; t < 60; t++) {
+  assert.ok(firstRepeat(DEFAULT_THEMES) >= 6, 'temas padrão repetiram palavra antes da 6ª rodada');
+  assert.ok(firstRepeat(allIds) >= 15, 'todos os temas repetiram palavra antes da 15ª rodada');
+}
+console.log(`palavras sem repetir: padrão ≈ ${firstRepeat(DEFAULT_THEMES) - 1} rodadas, todos os ${THEMES.length} temas ≈ ${firstRepeat(allIds) - 1} rodadas`);
+
 // 3) Pontuação.
 const b = makeBoard(DEFAULT_THEMES, new Map());
 const perfect = b.groupOf.map((g) => (g === 0 ? 1 : g === 1 ? 0 : -1)); // grupos trocados entre integrantes = ok

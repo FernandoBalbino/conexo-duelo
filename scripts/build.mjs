@@ -9,7 +9,7 @@ const OUT = 'public';
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(`${OUT}/assets`, { recursive: true });
 
-const entries = { play: 'src/play/main.js', host: 'src/host/main.js' };
+const entries = { play: 'src/play/main.js', host: 'src/host/main.js', slides: 'src/slides/main.js' };
 const result = await build({
   entryPoints: entries,
   bundle: true,
@@ -41,7 +41,7 @@ function tagsFor(entry) {
   };
 }
 
-for (const [page, entry] of [['index.html', entries.play], ['professor.html', entries.host]]) {
+for (const [page, entry] of [['index.html', entries.play], ['professor.html', entries.host], ['slides.html', entries.slides]]) {
   const t = tagsFor(entry);
   const html = fs.readFileSync(`src/html/${page}`, 'utf8').replace('<!--CSS-->', t.css).replace('<!--JS-->', t.js);
   fs.writeFileSync(`${OUT}/${page}`, html);

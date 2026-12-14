@@ -45,7 +45,14 @@ function load(dir, prefix = '') {
 }
 load(ROOT);
 
-const ROUTES = { '/': '/index.html', '/professor': '/professor.html', '/tv': '/professor.html' };
+const ROUTES = {
+  '/': '/index.html',
+  '/professor': '/professor.html',
+  '/tv': '/professor.html',
+  '/slide': '/slides.html',
+  '/slides': '/slides.html',
+  '/como-jogar': '/slides.html',
+};
 
 const server = http.createServer((req, res) => {
   let p;

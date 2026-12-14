@@ -51,6 +51,7 @@ export function toast(msg) {
 
 export function wordClass(word) {
   const longest = Math.max(...word.split(' ').map((w) => w.length));
+  if (word.length > 20 || longest > 11) return 'xxlong';
   if (word.length > 13 || longest > 9) return 'xlong';
   if (word.length > 9 || longest > 7) return 'long';
   return '';

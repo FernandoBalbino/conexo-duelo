@@ -40,6 +40,7 @@ export class Room {
     this.colorSeq = 0;
     this.history = { pairs: new Map(), opponents: new Map(), lastRound: new Set() };
     this.themeUsage = new Map();
+    this.wordUse = new Map(); // palavras já vistas na partida (não repetir)
     this.duel = null;
     this.bets = new Map();
     this.result = null;
@@ -190,8 +191,8 @@ export class Room {
     recordDuel(this.history, pairs);
     for (const id of pairs.flat()) this.players.get(id).plays++;
 
-    const boardA = makeBoard(this.config.themes, this.themeUsage);
-    const boardB = makeBoard(this.config.themes, this.themeUsage, boardA.themes);
+    const boardA = makeBoard(this.config.themes, this.themeUsage, null, this.wordUse);
+    const boardB = makeBoard(this.config.themes, this.themeUsage, boardA.themes, this.wordUse, new Set(boardA.words));
 
     this.round++;
     this.phase = 'sorteio';
@@ -382,6 +383,7 @@ export class Room {
     this.bets = new Map();
     this.history = { pairs: new Map(), opponents: new Map(), lastRound: new Set() };
     this.themeUsage = new Map();
+    this.wordUse = new Map();
     for (const p of this.players.values()) {
       p.chips = this.config.chips;
       p.plays = 0;

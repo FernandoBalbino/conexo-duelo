@@ -82,6 +82,7 @@ input { font: inherit; }
 .key .w { display: block; max-width: 100%; hyphens: auto; }
 .key.long { --key-fs: calc(var(--key-base, 22px) * 0.8); }
 .key.xlong { --key-fs: calc(var(--key-base, 22px) * 0.66); }
+.key.xxlong { --key-fs: calc(var(--key-base, 22px) * 0.56); }
 .key.picked {
   background: linear-gradient(180deg, color-mix(in srgb, var(--c), #fff 22%) 0%, var(--c) 100%);
   color: #fff;

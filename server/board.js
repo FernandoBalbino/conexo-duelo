@@ -9,19 +9,32 @@ export function shuffle(arr) {
   return a;
 }
 
-const sample = (arr, k) => shuffle([...arr]).slice(0, k);
+// Quantas vezes cada palavra já apareceu na partida (Map palavra → vezes).
+// Palavras novas sempre têm prioridade; só repete quando o tema se esgota.
+const uses = (wordUse, w) => wordUse.get(w) || 0;
+const freshCount = (id, wordUse) => THEME_BY_ID.get(id).palavras.filter((w) => !uses(wordUse, w)).length;
 
-// Escolhe os 2 temas de grupo. Prefere temas menos usados na partida e evita
+// Pega k palavras do tema: primeiro as nunca vistas, depois as menos usadas.
+// As do outro tabuleiro da rodada (exclude) só entram se não houver outro jeito.
+function pickWords(id, k, wordUse, exclude) {
+  const byUse = (list) => shuffle(list).sort((x, y) => uses(wordUse, x) - uses(wordUse, y));
+  const all = THEME_BY_ID.get(id).palavras;
+  return [...byUse(all.filter((w) => !exclude.has(w))), ...byUse(all.filter((w) => exclude.has(w)))].slice(0, k);
+}
+
+// Escolhe os 2 temas de grupo. O tema pode repetir entre rodadas; o que pesa
+// é ter palavras ainda não vistas. Também prefere temas menos usados e evita
 // repetir exatamente o par de temas do outro tabuleiro da mesma rodada.
-function pickGroupThemes(selected, usage, avoid) {
+function pickGroupThemes(selected, usage, avoid, wordUse) {
   let best = null;
   let bestCost = Infinity;
+  const stale = (id) => Math.max(0, 3 - freshCount(id, wordUse)) * 4;
   for (let i = 0; i < selected.length; i++) {
     for (let j = i + 1; j < selected.length; j++) {
       const a = selected[i];
       const b = selected[j];
       if (conflict(a, b)) continue;
-      let cost = (usage.get(a) || 0) + (usage.get(b) || 0) + Math.random() * 1.5;
+      let cost = (usage.get(a) || 0) + (usage.get(b) || 0) + stale(a) + stale(b) + Math.random() * 1.5;
       if (avoid) {
         const overlap = Number(avoid.includes(a)) + Number(avoid.includes(b));
         cost += overlap === 2 ? 50 : overlap * 0.8;
@@ -37,30 +50,48 @@ function pickGroupThemes(selected, usage, avoid) {
 
 // 3 coringas, cada um de um tema diferente (assim nunca formam um 3º grupo),
 // vindos de preferência dos temas "vizinhos" para confundir de verdade.
-function pickDecoys(groupThemes) {
+// Entre os candidatos, ganha o tema com palavra ainda não vista — e, se der,
+// de um tema que o professor NÃO escolheu, para poupar palavras dos grupos.
+function pickDecoys(groupThemes, wordUse, exclude, selected = new Set()) {
   const blocked = (id) => groupThemes.some((g) => conflict(g, id));
   const neighbors = new Set();
   for (const g of groupThemes) for (const v of THEME_BY_ID.get(g).vizinhos) if (!blocked(v)) neighbors.add(v);
-  const pool = shuffle([...neighbors]);
-  if (pool.length < 3) {
-    const extra = shuffle(THEMES.map((t) => t.id).filter((id) => !blocked(id) && !neighbors.has(id)));
-    pool.push(...extra);
+  const rank = (ids) => shuffle(ids).sort((a, b) => Number(freshCount(b, wordUse) > 0) - Number(freshCount(a, wordUse) > 0));
+  const pool = rank([...neighbors]);
+  if (pool.filter((id) => freshCount(id, wordUse) > 0).length < 3) {
+    pool.push(...rank(THEMES.map((t) => t.id).filter((id) => !blocked(id) && !neighbors.has(id))));
   }
-  return pool.slice(0, 3).map((id) => ({ theme: id, word: sample(THEME_BY_ID.get(id).palavras, 1)[0] }));
+  // palavra nova de tema fora da seleção → palavra nova de tema da seleção → repetidas
+  const fresh = pool.filter((id) => freshCount(id, wordUse) > 0);
+  const ordered = [
+    ...fresh.filter((id) => !selected.has(id)),
+    ...fresh.filter((id) => selected.has(id)),
+    ...pool.filter((id) => freshCount(id, wordUse) === 0),
+  ];
+  const out = [];
+  for (const id of ordered) {
+    if (out.length === 3) break;
+    const [word] = pickWords(id, 1, wordUse, exclude);
+    if (word) out.push({ theme: id, word });
+  }
+  return out;
 }
 
-export function makeBoard(selectedThemes, usage, avoid = null) {
+// wordUse é da sala (zera quando a partida recomeça); exclude evita repetir
+// palavra entre os dois tabuleiros da mesma rodada.
+export function makeBoard(selectedThemes, usage, avoid = null, wordUse = new Map(), exclude = new Set()) {
   const valid = selectedThemes.filter((id) => THEME_BY_ID.has(id));
-  const themes = pickGroupThemes(valid, usage, avoid);
+  const themes = pickGroupThemes(valid, usage, avoid, wordUse);
   if (!themes) throw new Error('Temas insuficientes');
   for (const t of themes) usage.set(t, (usage.get(t) || 0) + 1);
 
   const cells = [];
   themes.forEach((t, g) => {
-    for (const w of sample(THEME_BY_ID.get(t).palavras, 3)) cells.push({ w, g });
+    for (const w of pickWords(t, 3, wordUse, exclude)) cells.push({ w, g });
   });
-  for (const d of pickDecoys(themes)) cells.push({ w: d.word, g: -1 });
+  for (const d of pickDecoys(themes, wordUse, exclude, new Set(valid))) cells.push({ w: d.word, g: -1 });
   shuffle(cells);
+  for (const c of cells) wordUse.set(c.w, uses(wordUse, c.w) + 1);
 
   return {
     words: cells.map((c) => c.w),
