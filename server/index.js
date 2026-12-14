@@ -123,11 +123,16 @@ const ack = (fn, data) => {
 const obj = (v) => (v && typeof v === 'object' ? v : {});
 
 const MAX_ROOMS = 300;
-const MAX_ROOMS_PER_IP = 12; // uma escola inteira atrás do mesmo IP ainda cabe
-const clientIp = (socket) =>
-  String(
-    socket.handshake.headers['cf-connecting-ip'] || socket.handshake.headers['x-forwarded-for'] || socket.handshake.address || '',
-  ).split(',')[0].trim();
+const MAX_ROOMS_PER_IP = 20; // uma escola inteira atrás do mesmo IP ainda cabe
+// IP confiável: o último salto do X-Forwarded-For é o que o proxy do Render
+// acrescentou (o cliente não controla). Sem proxy, o endereço da conexão.
+const clientIp = (socket) => {
+  const hops = String(socket.handshake.headers['x-forwarded-for'] || '')
+    .split(',')
+    .map((h) => h.trim())
+    .filter(Boolean);
+  return hops.at(-1) || socket.handshake.address || '';
+};
 const dropRoom = (room) => {
   room.clearTimers();
   rooms.delete(room.code);
@@ -150,6 +155,10 @@ io.on('connection', (socket) => {
       }
     });
   const ip = clientIp(socket);
+  let creates = 0; // salas criadas por esta conexão no último minuto
+  const createReset = setInterval(() => {
+    creates = 0;
+  }, 60e3);
 
   const roomOf = () => rooms.get(socket.data.code);
   // Se o mesmo socket entra em outra sala, sai da anterior direito.
@@ -172,6 +181,7 @@ io.on('connection', (socket) => {
 
   on('host:create', (config, cb) => {
     if (!allowed()) return;
+    if (++creates > 5) return ack(cb, { error: 'Calma! Espere um minuto para criar outra sala' });
     // A sala anterior deste mesmo professor, se ninguém entrou nela, é descartada.
     const prev = asHost();
     detach();
@@ -276,6 +286,7 @@ io.on('connection', (socket) => {
 
   on('disconnect', () => {
     clearInterval(refill);
+    clearInterval(createReset);
     const room = roomOf();
     if (!room) return;
     if (socket.data.host) room.hostSockets.delete(socket.id);
