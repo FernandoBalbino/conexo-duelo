@@ -12,7 +12,8 @@ const clampInt = (v, min, max, def) => {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
 };
 
-export function sanitizeConfig(raw = {}, prev = null) {
+export function sanitizeConfig(raw, prev = null) {
+  if (!raw || typeof raw !== 'object') raw = {};
   const base = prev || { themes: DEFAULT_THEMES, roundTime: 60, rounds: 8, chips: 100 };
   let themes = Array.isArray(raw.themes) ? [...new Set(raw.themes)].filter((id) => THEME_BY_ID.has(id)) : base.themes;
   const hasPair = themes.some((a) => themes.some((b) => !conflict(a, b)));
@@ -91,16 +92,8 @@ export class Room {
   join(name, socketId) {
     const clean = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 16);
     if (clean.length < 2) return { error: 'Nome muito curto' };
-    // Mesmo nome de alguém offline = é a mesma pessoa voltando (trocou de Chromebook).
-    for (const p of this.players.values()) {
-      if (p.name.toLowerCase() === clean.toLowerCase() && !p.online) {
-        p.token = token();
-        p.sockets.add(socketId);
-        p.online = true;
-        this.touch();
-        return { player: p };
-      }
-    }
+    // Voltar como o mesmo jogador só com o token salvo no aparelho (player:resume).
+    // Nome repetido vira "Ana 2": ninguém assume as fichas de outro só digitando o nome.
     if (this.players.size >= 80) return { error: 'Sala cheia' };
     let finalName = clean;
     let n = 2;

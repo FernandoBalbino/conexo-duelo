@@ -48,8 +48,14 @@ load(ROOT);
 const ROUTES = { '/': '/index.html', '/professor': '/professor.html', '/tv': '/professor.html' };
 
 const server = http.createServer((req, res) => {
-  const url = new URL(req.url, 'http://x');
-  let p = decodeURIComponent(url.pathname);
+  let p;
+  try {
+    p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  } catch {
+    res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' });
+    res.end('requisição inválida');
+    return;
+  }
   if (p === '/healthz') {
     res.writeHead(200, { 'content-type': 'text/plain' });
     res.end('ok');
@@ -113,6 +119,19 @@ function scheduleEmit(room) {
 const ack = (fn, data) => {
   if (typeof fn === 'function') fn(data);
 };
+// Payload vindo do cliente pode ser qualquer coisa (null, número…): normaliza.
+const obj = (v) => (v && typeof v === 'object' ? v : {});
+
+const MAX_ROOMS = 300;
+const MAX_ROOMS_PER_IP = 12; // uma escola inteira atrás do mesmo IP ainda cabe
+const clientIp = (socket) =>
+  String(
+    socket.handshake.headers['cf-connecting-ip'] || socket.handshake.headers['x-forwarded-for'] || socket.handshake.address || '',
+  ).split(',')[0].trim();
+const dropRoom = (room) => {
+  room.clearTimers();
+  rooms.delete(room.code);
+};
 
 io.on('connection', (socket) => {
   // Limite simples de eventos por socket (evita clique-metralhadora).
@@ -121,6 +140,16 @@ io.on('connection', (socket) => {
     budget = 25;
   }, 1000);
   const allowed = () => budget-- > 0;
+  // Um erro num evento nunca derruba o servidor (todas as salas vivem na memória).
+  const on = (event, fn) =>
+    socket.on(event, (...args) => {
+      try {
+        fn(...args);
+      } catch (err) {
+        console.error(`[${event}]`, err);
+      }
+    });
+  const ip = clientIp(socket);
 
   const roomOf = () => rooms.get(socket.data.code);
   // Se o mesmo socket entra em outra sala, sai da anterior direito.
@@ -141,11 +170,19 @@ io.on('connection', (socket) => {
     return room && socket.data.playerId && room.players.has(socket.data.playerId) ? room : null;
   };
 
-  socket.on('host:create', (config, cb) => {
+  on('host:create', (config, cb) => {
     if (!allowed()) return;
-    if (rooms.size >= 300) return ack(cb, { error: 'Servidor cheio, tente de novo em instantes' });
+    // A sala anterior deste mesmo professor, se ninguém entrou nela, é descartada.
+    const prev = asHost();
     detach();
-    const room = new Room(newCode(), config, scheduleEmit);
+    if (prev && prev.players.size === 0 && prev.hostSockets.size === 0) dropRoom(prev);
+    let mine = 0;
+    for (const r of rooms.values()) if (r.creatorIp === ip) mine++;
+    if (rooms.size >= MAX_ROOMS || mine >= MAX_ROOMS_PER_IP) {
+      return ack(cb, { error: 'Muitas salas abertas, tente de novo em instantes' });
+    }
+    const room = new Room(newCode(), obj(config), scheduleEmit);
+    room.creatorIp = ip;
     rooms.set(room.code, room);
     socket.data = { code: room.code, host: true };
     room.hostSockets.add(socket.id);
@@ -154,8 +191,9 @@ io.on('connection', (socket) => {
     scheduleEmit(room);
   });
 
-  socket.on('host:resume', ({ code, hostToken } = {}, cb) => {
+  on('host:resume', (payload, cb) => {
     if (!allowed()) return;
+    const { code, hostToken } = obj(payload);
     const room = rooms.get(String(code || '').toUpperCase());
     if (!room || room.hostToken !== hostToken) return ack(cb, { error: 'Sala não existe mais' });
     detach();
@@ -167,11 +205,11 @@ io.on('connection', (socket) => {
   });
 
   const hostAction = (event, fn) => {
-    socket.on(event, (payload, cb) => {
+    on(event, (payload, cb) => {
       if (!allowed()) return;
       const room = asHost();
       if (!room) return ack(cb, { error: 'Sem permissão' });
-      const error = fn(room, payload || {});
+      const error = fn(room, obj(payload));
       ack(cb, error ? { error } : { ok: true });
     });
   };
@@ -193,8 +231,9 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('player:join', ({ code, name } = {}, cb) => {
+  on('player:join', (payload, cb) => {
     if (!allowed()) return;
+    const { code, name } = obj(payload);
     const room = rooms.get(String(code || '').trim().toUpperCase());
     if (!room) return ack(cb, { error: 'Sala não encontrada' });
     detach();
@@ -205,8 +244,9 @@ io.on('connection', (socket) => {
     ack(cb, { code: room.code, playerId: player.id, token: player.token, name: player.name });
   });
 
-  socket.on('player:resume', ({ code, playerId, token } = {}, cb) => {
+  on('player:resume', (payload, cb) => {
     if (!allowed()) return;
+    const { code, playerId, token } = obj(payload);
     const room = rooms.get(String(code || '').toUpperCase());
     const player = room?.resume(playerId, token, socket.id);
     if (!player) return ack(cb, { error: 'Sessão expirada' });
@@ -215,25 +255,26 @@ io.on('connection', (socket) => {
     ack(cb, { code: room.code, playerId: player.id, name: player.name });
   });
 
-  socket.on('duel:toggle', (idx) => {
+  on('duel:toggle', (idx) => {
     if (!allowed()) return;
     asPlayer()?.toggle(socket.data.playerId, idx);
   });
 
-  socket.on('duel:ready', (ready) => {
+  on('duel:ready', (ready) => {
     if (!allowed()) return;
     asPlayer()?.setReady(socket.data.playerId, ready);
   });
 
-  socket.on('bet:place', ({ pair, amount } = {}, cb) => {
+  on('bet:place', (payload, cb) => {
     if (!allowed()) return;
+    const { pair, amount } = obj(payload);
     const room = asPlayer();
     if (!room) return ack(cb, { error: 'Sem sala' });
     const error = room.bet(socket.data.playerId, pair, amount);
     ack(cb, error ? { error } : { ok: true });
   });
 
-  socket.on('disconnect', () => {
+  on('disconnect', () => {
     clearInterval(refill);
     const room = roomOf();
     if (!room) return;
@@ -242,17 +283,21 @@ io.on('connection', (socket) => {
   });
 });
 
-// Faxina: salas sem ninguém conectado por 1h, ou paradas há 5h, são apagadas.
+// Faxina: sala vazia e sem conexões some em 15 min; sem conexões, em 1h;
+// parada há 5h, apagada de qualquer jeito.
 setInterval(() => {
   const now = Date.now();
-  for (const [code, room] of rooms) {
+  for (const room of [...rooms.values()]) {
     const idle = now - room.lastActivity;
-    if ((room.socketCount === 0 && idle > 60 * 60e3) || idle > 5 * 60 * 60e3) {
-      room.clearTimers();
-      rooms.delete(code);
+    const offline = room.socketCount === 0;
+    if ((offline && room.players.size === 0 && idle > 15 * 60e3) || (offline && idle > 60 * 60e3) || idle > 5 * 60 * 60e3) {
+      dropRoom(room);
     }
   }
-}, 10 * 60e3).unref();
+}, 5 * 60e3).unref();
+
+// Última rede de proteção: registra e segue (reiniciar apagaria todas as salas).
+process.on('uncaughtException', (err) => console.error('uncaught', err));
 
 server.listen(PORT, () => {
   console.log(`Conexo Duelo em http://localhost:${PORT}  (${files.size} arquivos em memória)`);
