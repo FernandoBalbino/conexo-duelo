@@ -124,15 +124,23 @@ const obj = (v) => (v && typeof v === 'object' ? v : {});
 
 const MAX_ROOMS = 300;
 const MAX_ROOMS_PER_IP = 20; // uma escola inteira atrás do mesmo IP ainda cabe
-// IP confiável: o último salto do X-Forwarded-For é o que o proxy do Render
-// acrescentou (o cliente não controla). Sem proxy, o endereço da conexão.
+// IP do cliente. Só confiamos no X-Forwarded-For atrás de um proxy conhecido:
+// no Render (que define RENDER=true sozinho) ou com TRUST_PROXY=1. Aí usamos o
+// último salto, que é o que o proxy acrescentou e o cliente não controla.
+const TRUST_PROXY = process.env.TRUST_PROXY ? process.env.TRUST_PROXY === '1' : Boolean(process.env.RENDER);
 const clientIp = (socket) => {
-  const hops = String(socket.handshake.headers['x-forwarded-for'] || '')
-    .split(',')
-    .map((h) => h.trim())
-    .filter(Boolean);
-  return hops.at(-1) || socket.handshake.address || '';
+  if (TRUST_PROXY) {
+    const hops = String(socket.handshake.headers['x-forwarded-for'] || '')
+      .split(',')
+      .map((h) => h.trim())
+      .filter(Boolean);
+    if (hops.length) return hops.at(-1);
+  }
+  return socket.handshake.address || '';
 };
+// Criações de sala por IP no minuto atual (reconectar não zera).
+const createsByIp = new Map();
+setInterval(() => createsByIp.clear(), 60e3).unref();
 const dropRoom = (room) => {
   room.clearTimers();
   rooms.delete(room.code);
@@ -155,10 +163,6 @@ io.on('connection', (socket) => {
       }
     });
   const ip = clientIp(socket);
-  let creates = 0; // salas criadas por esta conexão no último minuto
-  const createReset = setInterval(() => {
-    creates = 0;
-  }, 60e3);
 
   const roomOf = () => rooms.get(socket.data.code);
   // Se o mesmo socket entra em outra sala, sai da anterior direito.
@@ -181,7 +185,9 @@ io.on('connection', (socket) => {
 
   on('host:create', (config, cb) => {
     if (!allowed()) return;
-    if (++creates > 5) return ack(cb, { error: 'Calma! Espere um minuto para criar outra sala' });
+    const creates = (createsByIp.get(ip) || 0) + 1;
+    createsByIp.set(ip, creates);
+    if (creates > 10) return ack(cb, { error: 'Calma! Espere um minuto para criar outra sala' });
     // A sala anterior deste mesmo professor, se ninguém entrou nela, é descartada.
     const prev = asHost();
     detach();
@@ -286,7 +292,6 @@ io.on('connection', (socket) => {
 
   on('disconnect', () => {
     clearInterval(refill);
-    clearInterval(createReset);
     const room = roomOf();
     if (!room) return;
     if (socket.data.host) room.hostSockets.delete(socket.id);
