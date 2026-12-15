@@ -6,7 +6,8 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 
 const OUT = 'public';
-fs.rmSync(OUT, { recursive: true, force: true });
+// public/video/ (o vídeo de como jogar) vem do projeto Remotion em video/, não deste build: fica fora da limpeza.
+for (const f of fs.existsSync(OUT) ? fs.readdirSync(OUT) : []) if (f !== 'video') fs.rmSync(path.join(OUT, f), { recursive: true, force: true });
 fs.mkdirSync(`${OUT}/assets`, { recursive: true });
 
 const entries = { play: 'src/play/main.js', host: 'src/host/main.js', slides: 'src/slides/main.js' };

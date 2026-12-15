@@ -18,6 +18,8 @@ const TYPES = {
   '.woff2': 'font/woff2',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.mp4': 'video/mp4',
   '.ico': 'image/x-icon',
   '.json': 'application/json',
   '.webmanifest': 'application/manifest+json',
@@ -36,7 +38,7 @@ function load(dir, prefix = '') {
     const f = {
       body: fs.readFileSync(full),
       type: TYPES[ext] || 'application/octet-stream',
-      cache: url.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+      cache: url.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : url.startsWith('/video/') ? 'public, max-age=86400' : 'no-cache',
     };
     if (fs.existsSync(`${full}.br`)) f.br = fs.readFileSync(`${full}.br`);
     if (fs.existsSync(`${full}.gz`)) f.gz = fs.readFileSync(`${full}.gz`);
@@ -52,6 +54,7 @@ const ROUTES = {
   '/slide': '/slides.html',
   '/slides': '/slides.html',
   '/como-jogar': '/slides.html',
+  '/video': '/slides.html', // abre os slides já no vídeo
 };
 
 const server = http.createServer((req, res) => {
@@ -85,6 +88,26 @@ const server = http.createServer((req, res) => {
   } else if (f.gz && accept.includes('gzip')) {
     body = f.gz;
     headers['content-encoding'] = 'gzip';
+  }
+  // Vídeo: pedidos por partes (Range), para o player poder pular e começar a tocar antes de baixar tudo.
+  if (!headers['content-encoding']) {
+    headers['accept-ranges'] = 'bytes';
+    const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
+    if (m && (m[1] || m[2])) {
+      const size = body.length;
+      const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+      const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+      if (start >= size || start > end) {
+        res.writeHead(416, { 'content-range': `bytes */${size}` });
+        res.end();
+        return;
+      }
+      headers['content-range'] = `bytes ${start}-${end}/${size}`;
+      headers['content-length'] = end - start + 1;
+      res.writeHead(206, headers);
+      res.end(req.method === 'HEAD' ? undefined : body.subarray(start, end + 1));
+      return;
+    }
   }
   headers['content-length'] = body.length;
   res.writeHead(200, headers);

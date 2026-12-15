@@ -1,0 +1,168 @@
+{
+  "s1": {
+    "file": "voice/s1.mp3",
+    "duration": 12.252,
+    "cues": {
+      "logo": 2.2,
+      "known": 4.4,
+      "pairs": 5.44,
+      "versus": 6.16,
+      "crowd": 7.493,
+      "bet": 10.32
+    }
+  },
+  "s2": {
+    "file": "voice/s2.mp3",
+    "duration": 11.704,
+    "cues": {
+      "site": 0.88,
+      "code": 3.173,
+      "name": 5.8,
+      "chips": 7.76,
+      "room": 9.2,
+      "start": 10.6
+    }
+  },
+  "s3": {
+    "file": "voice/s3.mp3",
+    "duration": 12.906,
+    "cues": {
+      "spin": 1.12,
+      "orange": 3.16,
+      "blue": 4.12,
+      "fair": 4.8,
+      "change": 7.72,
+      "you": 9.16,
+      "duel": 11.92
+    }
+  },
+  "s4": {
+    "file": "voice/s4.mp3",
+    "duration": 16.249,
+    "cues": {
+      "nine": 1.2,
+      "groups": 3.68,
+      "g1": 6.4,
+      "g1b": 7.24,
+      "g1c": 7.68,
+      "g1name": 8.64,
+      "g2": 9.96,
+      "g2b": 10.32,
+      "g2c": 11.04,
+      "g2name": 11.8,
+      "jokers": 13.04,
+      "confuse": 15.48
+    }
+  },
+  "s5": {
+    "file": "voice/s5.mp3",
+    "duration": 11.626,
+    "cues": {
+      "three": 0.96,
+      "ana": 2.48,
+      "bia": 4,
+      "lock": 6.96,
+      "talk": 8.76,
+      "plan": 9.52
+    }
+  },
+  "s6": {
+    "file": "voice/s6.mp3",
+    "duration": 12.017,
+    "cues": {
+      "six": 0.4,
+      "button": 1.92,
+      "both": 3.84,
+      "pairs": 6.24,
+      "now": 8.72,
+      "time": 11.2
+    }
+  },
+  "s7": {
+    "file": "voice/s7.mp3",
+    "duration": 20.821,
+    "cues": {
+      "who": 0.16,
+      "crowd": 1.68,
+      "tap": 3.44,
+      "ten1": 6.56,
+      "ten2": 7.36,
+      "twenty": 7.92,
+      "pick": 9.68,
+      "once": 12.24,
+      "half": 14.48,
+      "feito": 16.08,
+      "watch": 18.08,
+      "live": 20.08
+    }
+  },
+  "s8": {
+    "file": "voice/s8.mp3",
+    "duration": 13.768,
+    "cues": {
+      "end": 0,
+      "reveal": 1.6,
+      "grow": 2.56,
+      "green": 4.56,
+      "red": 6.04,
+      "joker": 7.28,
+      "outline": 8.32,
+      "nobody": 10.6,
+      "groups": 11.6
+    }
+  },
+  "s9": {
+    "file": "voice/s9.mp3",
+    "duration": 13.532,
+    "cues": {
+      "most": 1.04,
+      "tie1": 2.56,
+      "groups": 4,
+      "tie2": 5.6,
+      "first": 7.52,
+      "here": 8.88,
+      "orange": 9.52,
+      "blue": 10.96,
+      "win": 12.4
+    }
+  },
+  "s10": {
+    "file": "voice/s10.mp3",
+    "duration": 19.541,
+    "cues": {
+      "chips": 0.76,
+      "edu": 1.76,
+      "double": 4.8,
+      "fer": 6.84,
+      "lost": 9.68,
+      "pair": 10.96,
+      "fifty": 13.64,
+      "split": 14.88,
+      "tie": 16.4,
+      "back": 18.84
+    }
+  },
+  "s11": {
+    "file": "voice/s11.mp3",
+    "duration": 10.006,
+    "cues": {
+      "board": 1.48,
+      "move": 3.84,
+      "last": 5.92,
+      "podium": 7.28,
+      "win": 7.96
+    }
+  },
+  "s12": {
+    "file": "voice/s12.mp3",
+    "duration": 11.704,
+    "cues": {
+      "talk": 1.8,
+      "jokers": 2.8,
+      "bet": 5,
+      "lost": 6.64,
+      "ready": 8.693,
+      "go": 10.347
+    }
+  }
+}

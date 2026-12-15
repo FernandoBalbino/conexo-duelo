@@ -2,3 +2,7 @@
 *.br binary
 *.gz binary
 *.woff2 binary
+*.mp4 binary
+*.mp3 binary
+*.wav binary
+*.jpg binary

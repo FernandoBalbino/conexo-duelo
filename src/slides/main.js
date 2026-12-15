@@ -1,4 +1,4 @@
-// Slides "como jogar" (rota /slide). Tudo é demonstração local: nenhum
+// Slides "como jogar" (rota /slide; /video abre no último, o vídeo). Tudo é demonstração local: nenhum
 // socket, nenhum dado de sala. Cada slide tem uma animação que roda em loop
 // enquanto ele está na tela.
 import '../styles/base.css';
@@ -555,7 +555,14 @@ function sJogar() {
   return { el, play() {} };
 }
 
-const SLIDES = [sCapa, sSorteio, sTabuleiro, sMarcar, sFeito, sApostas, sRevela, sVence, sFichas, sPlacar, sJogar].map((f) => f());
+// 12) Vídeo de como jogar (projeto Remotion em video/, narração do ElevenLabs)
+function sVideo() {
+  const video = h('video', { src: '/video/conexo-duelo.mp4', poster: '/video/poster.jpg', controls: true, playsinline: true, preload: 'metadata' });
+  const el = h('section.slide.stack.vid', {}, title('🎬', 'Como funciona o duelo'), h('div.vid-wrap', {}, video));
+  return { el, play() {}, leave: () => video.pause() };
+}
+
+const SLIDES = [sCapa, sSorteio, sTabuleiro, sMarcar, sFeito, sApostas, sRevela, sVence, sFichas, sPlacar, sJogar, sVideo].map((f) => f());
 
 // ---------------------------------------------------------------------------
 // Deck: escala 1600×900, navegação por teclado, clique e pontinhos
@@ -583,6 +590,7 @@ function go(i) {
   const next = Math.max(0, Math.min(SLIDES.length - 1, i));
   if (next === cur) return;
   t?.clear();
+  if (cur >= 0) SLIDES[cur].leave?.(); // saiu do slide do vídeo: pausa
   SLIDES.forEach((s, k) => {
     s.el.classList.toggle('on', k === next);
     s.el.classList.toggle('past', k < next);
@@ -609,6 +617,7 @@ muteBtn.textContent = isMuted() ? '🔇' : '🔊';
 
 addEventListener('keydown', (e) => {
   unlockAudio();
+  if (e.target instanceof HTMLVideoElement) return; // vídeo em foco: espaço e setas controlam o vídeo
   if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) go(cur + 1);
   else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) go(cur - 1);
   else if (e.key === 'Home') go(0);
@@ -621,9 +630,10 @@ addEventListener('keydown', (e) => {
 // Clique/toque: 2/3 da direita avança, 1/3 da esquerda volta.
 document.addEventListener('click', (e) => {
   unlockAudio();
-  if (e.target.closest('button, a, code')) return;
+  if (e.target.closest('button, a, code, video')) return;
   if (e.clientX > innerWidth / 3) go(cur + 1);
   else go(cur - 1);
 });
 
-go((parseInt(location.hash.slice(1), 10) || 1) - 1);
+// /video abre direto no vídeo (último slide)
+go(location.pathname.replace(/\/$/, '') === '/video' ? SLIDES.length - 1 : (parseInt(location.hash.slice(1), 10) || 1) - 1);

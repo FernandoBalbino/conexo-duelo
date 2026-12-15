@@ -4,6 +4,7 @@ Duelo de duplas em tabuleiros 3x3 para a sala de aula: a TV mostra os dois tabul
 
 - **TV / professor:** `/professor`
 - **Alunos (Chromebook):** `/` ou direto `/CÓDIGO`
+- **Como jogar (slides):** `/slide`. O último slide é o vídeo explicativo, que também abre direto em `/video`.
 
 ## Regras
 
@@ -30,3 +31,7 @@ node scripts/test-logic.mjs
 ```
 
 O build é feito localmente: o Render só roda `npm ci --omit=dev` (instala apenas o socket.io) e `node server/index.js`. As salas ficam em memória.
+
+## Vídeo de como jogar
+
+Projeto Remotion separado em `video/` (com o próprio `package.json`), narração do ElevenLabs (voz Amanndev, Eleven v4). O roteiro e as instruções de voz estão em `video/roteiro.md`. Para atualizar, dentro de `video/`: `npm run voice`, `npm run render` e `npm run poster`. A saída vai para `public/video/`, que o build da raiz não apaga.
