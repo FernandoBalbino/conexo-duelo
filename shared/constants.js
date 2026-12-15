@@ -1,5 +1,18 @@
 // Compartilhado entre servidor e telas (TV / Chromebook).
-export const SORTEIO_MS = 7200; // roleta das duplas + 3, 2, 1
+// Sorteio: roleta das duplas (para em 1,7 s … 4,1 s), roleta da dificuldade
+// (gira de 4,4 s a 6,2 s) e depois 3, 2, 1 (um número a cada 0,9 s).
+export const SORTEIO_MS = 9100;
+export const LEVEL_SPIN_AT = 4400;
+export const LEVEL_STOP_AT = 6200;
+
+// Dificuldade da rodada: FÁCIL = uma palavra em cada bloco; MÉDIO = uma frase
+// curta que explica a palavra (server/frases.js). O servidor vai alternando:
+// a cada duas rodadas sai uma de cada, numa ordem sorteada.
+export const LEVELS = [
+  { id: 'facil', nome: 'FÁCIL', icone: '🟢', dica: 'palavras', cor: '#22D36B' },
+  { id: 'medio', nome: 'MÉDIO', icone: '🟡', dica: 'frases', cor: '#FFD23F' },
+];
+export const levelById = (id) => LEVELS.find((l) => l.id === id) || LEVELS[0];
 export const REVEAL_STEP_MS = 620; // cada bloco que pulsa na revelação
 export const REVEAL_MS = 800 + 12 * REVEAL_STEP_MS + 1600 + 3400; // ≈ 13.2 s
 export const MIN_PLAYERS = 4;

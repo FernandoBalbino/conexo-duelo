@@ -6,8 +6,9 @@ import '../styles/slides.css';
 import { h, avatar, chipIcon, countTo } from '../shared/dom.js';
 import { createBoard } from '../shared/board-ui.js';
 import { confetti, sfx, unlockAudio, isMuted, setMuted } from '../shared/fx.js';
-import { TEAM } from '../../shared/constants.js';
+import { TEAM, LEVELS } from '../../shared/constants.js';
 import { THEMES } from '../../server/bank.js';
+import { FRASES } from '../../server/frases.js';
 
 const W = 1600;
 const H = 900;
@@ -173,6 +174,46 @@ function sSorteio() {
           });
         });
         t.after(5200, () => ROUNDS[r].forEach((kid) => cells[kid].classList.add('played')));
+      });
+    },
+  };
+}
+
+// 2b) Fácil ou médio (a dificuldade também é sorteada)
+function sNivel() {
+  const ROW = 96;
+  const seq = Array.from({ length: 14 }, (_, i) => LEVELS[i % 2]);
+  const strip = h('div.lv-strip', {}, seq.map((l) => h('div.lv-row', { '--c': l.cor }, h('span', {}, l.icone), h('b', {}, l.nome), h('small', {}, l.dica))));
+  const reel = h('div.lv-reel', {}, strip);
+  const board = exampleBoard(EX, 25);
+  const caption = h('div.lv-caption');
+  const el = h('section.slide.two', {},
+    h('div.col', {},
+      title('🎰', 'Fácil ou médio?'),
+      facts(['🎰', 'Depois das duplas, sorteia a dificuldade'], ['🟢', 'Fácil: uma palavra em cada bloco'], ['🟡', 'Médio: uma frase que explica a palavra'], ['🔁', 'Vai alternando: 1 de cada a cada 2 rodadas'])),
+    h('div.col.center', {}, reel, h('div.board-wrap', {}, board.el), caption));
+  return {
+    el,
+    play(t) {
+      loop(t, 6400, (i) => {
+        const lv = i % 2 ? 0 : 1; // começa mostrando o MÉDIO (a novidade)
+        const target = 12 + lv; // seq[12] = FÁCIL, seq[13] = MÉDIO
+        reel.style.setProperty('--c', '#3a3d6b');
+        reel.classList.remove('landed');
+        strip.style.transition = 'none';
+        strip.style.transform = 'translateY(0)';
+        void strip.offsetWidth;
+        strip.style.transition = 'transform 1.8s cubic-bezier(.12,.75,.2,1)';
+        strip.style.transform = `translateY(${-target * ROW}px)`;
+        for (let k = 0; k < 12; k++) t.after(k * 110, () => sound(i, sfx.reel));
+        t.after(1800, () => {
+          const l = LEVELS[lv];
+          reel.style.setProperty('--c', l.cor);
+          reel.classList.add('landed');
+          board.setWords(lv ? EX.words.map((w) => FRASES[w]) : EX.words, lv === 1);
+          caption.replaceChildren(lv ? h('span', {}, '“serve pra digitar” = ', h('b', {}, 'Teclado')) : h('span', {}, 'uma palavra em cada bloco'));
+          sound(i, sfx.land);
+        });
       });
     },
   };
@@ -562,7 +603,7 @@ function sVideo() {
   return { el, play() {}, leave: () => video.pause() };
 }
 
-const SLIDES = [sCapa, sSorteio, sTabuleiro, sMarcar, sFeito, sApostas, sRevela, sVence, sFichas, sPlacar, sJogar, sVideo].map((f) => f());
+const SLIDES = [sCapa, sSorteio, sNivel, sTabuleiro, sMarcar, sFeito, sApostas, sRevela, sVence, sFichas, sPlacar, sJogar, sVideo].map((f) => f());
 
 // ---------------------------------------------------------------------------
 // Deck: escala 1600×900, navegação por teclado, clique e pontinhos

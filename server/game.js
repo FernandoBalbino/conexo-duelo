@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { THEME_BY_ID, DEFAULT_THEMES, conflict } from './bank.js';
 import { makeBoard, scoreBoard } from './board.js';
+import { frase } from './frases.js';
 import { drawDuel, recordDuel } from './draw.js';
 import {
   SORTEIO_MS, MIN_PLAYERS, PICKS_PER_MEMBER, BOARD_SIZE, AVATAR_COLORS, ROUND_TIMES,
@@ -41,6 +42,7 @@ export class Room {
     this.history = { pairs: new Map(), opponents: new Map(), lastRound: new Set() };
     this.themeUsage = new Map();
     this.wordUse = new Map(); // palavras já vistas na partida (não repetir)
+    this.levelUse = { facil: 0, medio: 0 }; // quantas rodadas de cada dificuldade
     this.duel = null;
     this.bets = new Map();
     this.result = null;
@@ -193,6 +195,9 @@ export class Room {
 
     const boardA = makeBoard(this.config.themes, this.themeUsage, null, this.wordUse);
     const boardB = makeBoard(this.config.themes, this.themeUsage, boardA.themes, this.wordUse, new Set(boardA.words));
+    // Dificuldade: no MÉDIO os blocos mostram a frase que explica cada palavra.
+    const level = this.pickLevel();
+    for (const board of [boardA, boardB]) board.labels = level === 'medio' ? board.words.map(frase) : board.words;
 
     this.round++;
     this.phase = 'sorteio';
@@ -201,6 +206,7 @@ export class Room {
     this.chipsBefore = Object.fromEntries([...this.players.values()].map((p) => [p.id, p.chips]));
     const now = Date.now();
     this.duel = {
+      level,
       pairs: [boardA, boardB].map((board, i) => ({
         members: pairs[i],
         board,
@@ -216,6 +222,15 @@ export class Room {
     };
     this.later(SORTEIO_MS, () => this.startDuel());
     this.touch();
+  }
+
+  // Vai alternando: quem saiu menos vem agora; empatou, sorteia. Assim, a cada
+  // duas rodadas sai um FÁCIL e um MÉDIO, mas a ordem continua sendo surpresa.
+  pickLevel() {
+    const { facil, medio } = this.levelUse;
+    const level = facil === medio ? (Math.random() < 0.5 ? 'facil' : 'medio') : facil < medio ? 'facil' : 'medio';
+    this.levelUse[level]++;
+    return level;
   }
 
   startDuel() {
@@ -384,6 +399,7 @@ export class Room {
     this.history = { pairs: new Map(), opponents: new Map(), lastRound: new Set() };
     this.themeUsage = new Map();
     this.wordUse = new Map();
+    this.levelUse = { facil: 0, medio: 0 };
     for (const p of this.players.values()) {
       p.chips = this.config.chips;
       p.plays = 0;
@@ -414,6 +430,7 @@ export class Room {
         id: p.id, name: p.name, chips: p.chips, color: p.color, online: p.online, plays: p.plays, wins: p.wins,
       })),
       duel: d && ['sorteio', 'duelo', 'resultado'].includes(this.phase) ? {
+        level: d.level,
         sorteioEndsAt: d.sorteioEndsAt,
         startedAt: d.startedAt,
         endsAt: d.endsAt,
@@ -421,7 +438,7 @@ export class Room {
         betsCloseAt: d.betsCloseAt,
         pairs: d.pairs.map((pair) => ({
           members: pair.members,
-          words: showBoards ? pair.board.words : null,
+          words: showBoards ? pair.board.labels : null, // palavras (FÁCIL) ou frases (MÉDIO)
           owner: pair.owner,
           ready: pair.ready,
           doneAt: pair.doneAt,

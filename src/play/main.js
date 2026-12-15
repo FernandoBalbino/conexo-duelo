@@ -5,7 +5,7 @@ import { socket, onState, call, serverNow, playerById } from '../shared/net.js';
 import { createBoard, playReveal } from '../shared/board.js';
 import { confetti, sfx, unlockAudio } from '../shared/fx.js';
 import { createBetTable } from '../three/chips.js';
-import { TEAM, PICKS_PER_MEMBER, REVEAL_MS, SORTEIO_MS } from '../../shared/constants.js';
+import { TEAM, PICKS_PER_MEMBER, REVEAL_MS, SORTEIO_MS, LEVEL_STOP_AT, levelById } from '../../shared/constants.js';
 
 const app = $('#app');
 const STORE = 'conexo.player';
@@ -21,7 +21,8 @@ const walletNum = h('span.num', {}, '0');
 const wallet = h('div.wallet', {}, chipIcon(40), walletNum);
 const meAv = h('span.me-av');
 const meName = h('span.me-name');
-const topbar = h('header.topbar', { hidden: true }, h('div.me', {}, meAv, meName), wallet);
+const levelChip = h('div.level-chip', { hidden: true });
+const topbar = h('header.topbar', { hidden: true }, h('div.me', {}, meAv, meName), levelChip, wallet);
 document.body.prepend(topbar);
 let walletShown = null;
 
@@ -47,6 +48,34 @@ function paintWallet(s, animate = true) {
     setTimeout(() => wallet.classList.remove('up', 'down'), 1200);
   }
   walletShown = v;
+}
+
+// Dificuldade da rodada no topo (aparece quando a roleta da TV para).
+let levelTimer = null;
+function paintLevel(s) {
+  clearTimeout(levelTimer);
+  const d = s?.duel;
+  if (!d?.level || !['sorteio', 'duelo', 'resultado'].includes(s.phase)) {
+    levelChip.hidden = true;
+    return;
+  }
+  const wait = s.phase === 'sorteio' ? d.sorteioEndsAt - SORTEIO_MS + LEVEL_STOP_AT - serverNow() : 0;
+  if (wait > 0) {
+    levelChip.hidden = true;
+    levelTimer = setTimeout(() => paintLevel(current), wait);
+    return;
+  }
+  const l = levelById(d.level);
+  const fresh = levelChip.hidden || levelChip.dataset.round !== String(s.round);
+  levelChip.style.setProperty('--c', l.cor);
+  levelChip.replaceChildren(h('span', {}, l.icone), h('b', {}, l.nome), h('small', {}, l.dica));
+  levelChip.hidden = false;
+  if (fresh) {
+    levelChip.dataset.round = String(s.round);
+    levelChip.classList.remove('pop-in');
+    void levelChip.offsetWidth;
+    levelChip.classList.add('pop-in');
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -91,6 +120,7 @@ onState((s) => {
   if (key !== viewKey) mount(key, s);
   else view.update?.(s);
   paintWallet(s);
+  paintLevel(s);
 });
 
 socket.on('connect', async () => {
@@ -181,10 +211,22 @@ const VIEWS = {
         const p = playerById(s, id);
         return h('div.tc-m', { '--c': TEAM[pi].membros[slot] }, avatar(p, 54), h('span', {}, p?.name));
       })));
+    // a dificuldade aparece quando a roleta da TV para
+    const lvlLine = h('div.chosen-level', {}, '🎰 sorteando a dificuldade…');
+    const showLevel = () => {
+      const l = levelById(s.duel.level);
+      lvlLine.style.setProperty('--c', l.cor);
+      lvlLine.replaceChildren(h('b', {}, `${l.icone} ${l.nome}`), h('span', {}, l.id === 'medio' ? 'frases no lugar das palavras' : 'uma palavra em cada bloco'));
+      lvlLine.classList.add('on', 'pop-in');
+    };
+    const lvlWait = t0 - SORTEIO_MS + LEVEL_STOP_AT - serverNow();
+    if (lvlWait <= 0) showLevel();
+    else timers.push(setTimeout(showLevel, lvlWait));
     app.append(h('div.center-screen.chosen', {},
       h('div.chosen-title.pop-in', {}, '⚔️ VOCÊ VAI DUELAR!'),
       h('div.chosen-cards', {}, card(role.pi, pair.members), h('div.vs', {}, 'VS'), card(1 - role.pi, other.members)),
       h('div.duo-tip', {}, avatar(meP, 34), ' + ', avatar(partner, 34), h('span', {}, ` 3 blocos cada · conversem! 🗣️`)),
+      lvlLine,
       count));
     sfx.go();
     return { destroy: () => timers.forEach(clearTimeout) };
@@ -243,7 +285,7 @@ const VIEWS = {
     function paint() {
       const st = current;
       const members = pair.members.map((id) => playerById(st, id));
-      board.setWords(pair.words);
+      board.setWords(pair.words, st.duel.level === 'medio');
       board.setOwner(owner, colors, members.map((m) => initials(m?.name)), mySlot);
       tags.forEach((t, slot) => {
         const m = members[slot];
@@ -410,7 +452,7 @@ const VIEWS = {
       d.pairs.forEach((pair, pi) => {
         const ms = pair.members.map((id) => playerById(st, id));
         miniPanels[pi].querySelector('.mini-name').replaceChildren(h('b', {}, teamName(pi)), ...ms.map((m) => h('span', {}, m?.name)));
-        minis[pi].setWords(pair.words);
+        minis[pi].setWords(pair.words, st.duel.level === 'medio');
         minis[pi].setOwner(pair.owner, TEAM[pi].membros, ms.map((m) => initials(m?.name)));
       });
     }
@@ -441,7 +483,7 @@ const VIEWS = {
       minis[pi].el));
     s.duel.pairs.forEach((pair, pi) => {
       const ms = pair.members.map((id) => playerById(s, id));
-      minis[pi].setWords(pair.words);
+      minis[pi].setWords(pair.words, s.duel.level === 'medio');
       minis[pi].setOwner(pair.owner, TEAM[pi].membros, ms.map((m) => initials(m?.name)));
       minis[pi].freeze();
     });

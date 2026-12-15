@@ -1,0 +1,371 @@
+// Modo MÉDIO: em vez da palavra, o bloco mostra uma frase curta que explica a
+// palavra (sem dizer a palavra). A dupla precisa descobrir o que é cada frase
+// e depois achar os 2 grupos. Uma frase por palavra do banco (bank.js);
+// o teste (scripts/test-logic.mjs) confere se nenhuma ficou de fora.
+export const FRASES = {
+  // 🧩 Peças do PC
+  'Processador': 'o cérebro do computador',
+  'Memória RAM': 'memória que apaga ao desligar',
+  'Placa-mãe': 'liga todas as peças entre si',
+  'Fonte': 'dá energia pras peças',
+  'Cooler': 'ventoinha que esfria o PC',
+  'Placa de vídeo': 'faz os gráficos dos jogos',
+  'Gabinete': 'a caixa onde ficam as peças',
+  'Pasta térmica': 'creme que passa no processador',
+  'Dissipador': 'peça de metal que puxa o calor',
+  'Placa de som': 'placa que cuida do áudio',
+
+  // ⌨️ Entrada
+  'Teclado': 'serve pra digitar',
+  'Mouse': 'move a setinha na tela',
+  'Microfone': 'capta a sua voz',
+  'Webcam': 'filma você na videochamada',
+  'Scanner': 'copia o papel pro computador',
+  'Joystick': 'alavanca pra controlar o jogo',
+  'Touchpad': 'desliza o dedo no notebook',
+  'Mesa digital': 'desenha no PC com uma caneta',
+  'Leitor biométrico': 'lê a sua impressão digital',
+
+  // 🖨️ Saída
+  'Monitor': 'mostra a imagem do PC',
+  'Impressora': 'passa o arquivo pro papel',
+  'Caixa de som': 'toca o som pra todo mundo',
+  'Fone de ouvido': 'toca o som só pra você',
+  'Projetor': 'joga a imagem na parede',
+  'Plotter': 'imprime cartaz e planta gigante',
+  'Televisão': 'tela grande pra ver filme',
+
+  // 💾 Guardam arquivos
+  'Pen drive': 'chaveirinho que guarda arquivos',
+  'Cartão SD': 'cartão pequeno da câmera',
+  'HD externo': 'disco que fica fora do PC',
+  'DVD': 'disco prateado de filmes',
+  'Nuvem': 'guarda arquivos na internet',
+  'CD': 'disco prateado de músicas',
+  'Disquete': 'o ícone de salvar é ele',
+  'Blu-ray': 'disco de filme em alta definição',
+
+  // 🌐 Navegadores
+  'Chrome': 'abre sites e é do Google',
+  'Firefox': 'a raposa que abre sites',
+  'Edge': 'abre sites e já vem no Windows',
+  'Safari': 'abre sites no iPhone',
+  'Opera': 'abre sites, logo do O vermelho',
+  'Brave': 'abre sites e bloqueia anúncios',
+  'Internet Explorer': 'o antigo "e" azul dos sites',
+  'Vivaldi': 'tem nome de compositor italiano',
+
+  // 🪟 Sistemas operacionais
+  'Windows': 'o das janelas, da Microsoft',
+  'Linux': 'o do pinguim, grátis e aberto',
+  'macOS': 'roda nos computadores da Apple',
+  'Android': 'o do robozinho verde no celular',
+  'iOS': 'roda no iPhone',
+  'ChromeOS': 'roda nos Chromebooks',
+  'Ubuntu': 'Linux laranja muito famoso',
+  'iPadOS': 'roda no tablet da Apple',
+
+  // 🏢 Empresas
+  'Google': 'dona do YouTube e do Android',
+  'Microsoft': 'criou o Windows e o Xbox',
+  'Apple': 'a da maçã mordida',
+  'Samsung': 'faz os celulares Galaxy',
+  'Intel': 'faz processadores Core i5 e i7',
+  'Nvidia': 'famosa pelas placas GeForce',
+  'Meta': 'dona do Instagram e do WhatsApp',
+  'Amazon': 'loja online que tem a Alexa',
+  'Xiaomi': 'faz os celulares Redmi',
+  'Dell': 'faz os notebooks Inspiron',
+
+  // 📱 Redes sociais
+  'Instagram': 'fotos, stories e reels',
+  'TikTok': 'vídeos curtinhos com dancinha',
+  'Facebook': 'onde os tios postam bom dia',
+  'Pinterest': 'mural de ideias e inspiração',
+  'Kwai': 'vídeos curtos com logo laranja',
+  'Threads': 'posts só de texto, da Meta',
+  'LinkedIn': 'perfil pra arrumar emprego',
+  'Snapchat': 'o do fantasminha amarelo',
+  'Reddit': 'fórum com o robô laranja',
+
+  // 💬 Apps de mensagem
+  'WhatsApp': 'o zap verdinho',
+  'Telegram': 'o do aviãozinho de papel',
+  'Messenger': 'o chat do Facebook',
+  'Discord': 'chat de voz dos gamers',
+  'Signal': 'conversa com muita privacidade',
+  'Skype': 'chamada de vídeo antiga, azul',
+  'Slack': 'chat da equipe no trabalho',
+  'iMessage': 'as mensagens azuis do iPhone',
+
+  // 🎬 Streaming
+  'Netflix': 'séries com o N vermelho',
+  'Spotify': 'ouve música e podcast, é verde',
+  'Disney+': 'filmes da Marvel e da Pixar',
+  'Prime Video': 'filmes e séries da Amazon',
+  'Globoplay': 'novelas e BBB no app',
+  'Deezer': 'ouve música, logo de coração roxo',
+  'HBO Max': 'filmes do Batman e Harry Potter',
+  'Crunchyroll': 'o lugar dos animes',
+  'Twitch': 'onde os streamers fazem live',
+  'Paramount+': 'filmes da montanha com estrelas',
+
+  // 📝 Programas de escritório
+  'Word': 'o W azul pra escrever texto',
+  'Excel': 'tabelas com fórmulas, o X verde',
+  'PowerPoint': 'monta slides, o P laranja',
+  'Google Docs': 'texto no Drive que salva sozinho',
+  'Bloco de Notas': 'texto simples do Windows',
+  'Planilhas Google': 'tabela online no Drive',
+  'Apresentações Google': 'slides online no Drive',
+  'OneNote': 'caderno digital da Microsoft',
+  'LibreOffice': 'pacote grátis igual ao Office',
+
+  // 📄 Tipos de arquivo
+  '.pdf': 'documento pronto pra imprimir',
+  '.jpg': 'foto da câmera do celular',
+  '.mp3': 'arquivo de música',
+  '.docx': 'arquivo do Word',
+  '.png': 'imagem com fundo transparente',
+  '.mp4': 'arquivo de vídeo',
+  '.exe': 'instalador de programa',
+  '.txt': 'texto puro, sem formatação',
+  '.zip': 'pasta compactada',
+  '.gif': 'imagem que se mexe',
+  '.xlsx': 'arquivo do Excel',
+  '.pptx': 'arquivo do PowerPoint',
+
+  // 🔣 Teclas
+  'Enter': 'confirma ou pula de linha',
+  'Shift': 'segura pra letra maiúscula',
+  'Ctrl': 'a dos atalhos de copiar e colar',
+  'Tab': 'pula pro próximo campo',
+  'Esc': 'fecha ou cancela, no cantinho',
+  'Alt': 'com Tab, troca de janela',
+  'Caps Lock': 'trava tudo em MAIÚSCULA',
+  'Backspace': 'apaga a letra de trás',
+  'Espaço': 'a tecla mais comprida',
+  'Num Lock': 'liga os números da direita',
+  'Insert': 'faz digitar por cima do texto',
+
+  // ✂️ Comandos
+  'Copiar': 'duplica sem tirar do lugar',
+  'Colar': 'põe o que você copiou',
+  'Recortar': 'tira do lugar pra pôr em outro',
+  'Desfazer': 'volta o último erro',
+  'Refazer': 'volta o que você desfez',
+  'Salvar': 'guarda o trabalho no arquivo',
+  'Imprimir': 'manda o arquivo pro papel',
+  'Selecionar tudo': 'marca o texto inteiro',
+  'Localizar': 'procura uma palavra no texto',
+  'Renomear': 'troca o nome do arquivo',
+
+  // 🔌 Conexões
+  'USB': 'entrada do pen drive',
+  'HDMI': 'cabo de imagem e som pra TV',
+  'Wi-Fi': 'internet sem fio de casa',
+  'Bluetooth': 'liga o fone sem fio',
+  'Cabo de rede': 'fio de internet com plug RJ45',
+  'VGA': 'cabo azul antigo de monitor',
+  'DisplayPort': 'cabo de vídeo de monitor gamer',
+  'NFC': 'paga encostando o celular',
+  '5G': 'internet móvel mais rápida',
+  'Cabo P2': 'plug redondinho do fone',
+
+  // 📏 Tamanho de dados
+  'Bit': 'um 0 ou um 1',
+  'Byte': '8 bits juntos',
+  'Kilobyte': 'mil bytes',
+  'Megabyte': 'mil kilobytes',
+  'Gigabyte': 'mil megabytes',
+  'Terabyte': 'mil gigabytes',
+  'Petabyte': 'mil terabytes',
+
+  // 🐍 Linguagens de programação
+  'Python': 'a da cobra, muito usada em IA',
+  'Java': 'a da xícara de café',
+  'JavaScript': 'deixa os sites interativos',
+  'PHP': 'faz o WordPress funcionar',
+  'C++': 'C com dois sinais de mais',
+  'Scratch': 'programa com blocos de encaixar',
+  'C#': 'a da Unity, com jogo da velha',
+  'Ruby': 'nome de pedra preciosa vermelha',
+  'Swift': 'faz apps de iPhone',
+  'Kotlin': 'faz apps de Android',
+  'Lua': 'nome de satélite, usada no Roblox',
+
+  // 🖥️ Área de trabalho
+  'Lixeira': 'guarda o que você apagou',
+  'Barra de tarefas': 'faixa de baixo com os apps',
+  'Menu Iniciar': 'botão do canto que abre tudo',
+  'Ícone': 'desenhinho que abre um programa',
+  'Papel de parede': 'a imagem de fundo da tela',
+  'Janela': 'quadro de um programa aberto',
+  'Relógio': 'mostra a hora no cantinho',
+  'Área de notificação': 'cantinho dos avisos e do Wi-Fi',
+
+  // 🖱️ Ações do mouse
+  'Clique': 'apertar o botão uma vez',
+  'Duplo clique': 'apertar duas vezes rapidinho',
+  'Arrastar': 'levar o arquivo segurando',
+  'Rolar': 'girar a rodinha pra descer',
+  'Clique direito': 'abre o menu de opções',
+  'Soltar': 'largar o que estava levando',
+  'Segurar': 'deixar o botão apertado',
+  'Apontar': 'parar a setinha em cima',
+
+  // 🦠 Perigos na internet
+  'Vírus': 'programa que infecta o PC',
+  'Spam': 'e-mail chato que ninguém pediu',
+  'Phishing': 'site falso que rouba senha',
+  'Malware': 'qualquer programa do mal',
+  'Golpe': 'pede Pix com história falsa',
+  'Hacker': 'invade sistemas e contas',
+  'Cyberbullying': 'humilhar alguém na internet',
+  'Fake news': 'notícia mentirosa',
+  'Senha fraca': 'tipo 123456',
+  'Cavalo de Troia': 'parece bom, mas esconde o mal',
+  'Ransomware': 'sequestra arquivos e pede resgate',
+
+  // 🎮 Jogos
+  'Minecraft': 'mundo de blocos com Creeper',
+  'Roblox': 'jogos criados pelos jogadores',
+  'Fortnite': 'battle royale com dancinhas',
+  'Free Fire': 'battle royale no celular',
+  'Among Us': 'achar o impostor da nave',
+  'Tetris': 'encaixar peças que caem',
+  'Pac-Man': 'come bolinhas e foge do fantasma',
+  'Pokémon GO': 'caçar bichinhos na rua',
+  'Subway Surfers': 'correr no trilho do metrô',
+  'Stumble Guys': 'corrida maluca de bonequinhos',
+
+  // 🕹️ Consoles
+  'PlayStation': 'videogame da Sony',
+  'Xbox': 'videogame da Microsoft',
+  'Nintendo Switch': 'vira portátil ou liga na TV',
+  'Game Boy': 'portátil antigo da Nintendo',
+  'Atari': 'videogame dos anos 70',
+  'Mega Drive': 'o do Sonic, da Sega',
+  'Wii': 'jogava balançando o controle',
+  'Super Nintendo': 'o do Mario nos anos 90',
+  'Steam Deck': 'portátil que roda jogos de PC',
+
+  // 🔗 Palavras da internet
+  'Site': 'página que você visita',
+  'Link': 'endereço clicável azul',
+  'Download': 'baixar da internet',
+  'Upload': 'enviar pra internet',
+  'Login': 'entrar na sua conta',
+  'Logout': 'sair da sua conta',
+  'URL': 'endereço que começa com https',
+  'Online': 'conectado agora',
+  'Offline': 'sem conexão',
+  'Domínio': 'o nome do site, tipo .com.br',
+
+  // 👍 Coisas das redes
+  'Curtir': 'dar coraçãozinho',
+  'Comentar': 'escrever embaixo do post',
+  'Compartilhar': 'mandar o post pra outra pessoa',
+  'Seguir': 'ver os posts de alguém sempre',
+  'Postar': 'publicar uma foto',
+  'Story': 'some em 24 horas',
+  'Hashtag': 'palavra com jogo da velha',
+  'Live': 'vídeo ao vivo',
+  'Feed': 'a lista de posts que você rola',
+  'Meme': 'imagem engraçada que viraliza',
+
+  // 🧑‍💻 Profissões da tecnologia
+  'Programador': 'escreve os programas',
+  'Designer': 'cria a arte e o visual',
+  'Técnico de TI': 'conserta e cuida dos PCs',
+  'Youtuber': 'grava vídeo pro seu canal',
+  'Streamer': 'joga ao vivo pra galera',
+  'Influenciador': 'faz publi pros seguidores',
+  'Cientista de dados': 'tira respostas de tabelões',
+  'Engenheiro de software': 'projeta sistemas grandes',
+  'Testador de jogos': 'joga pra achar erros',
+
+  // 🐞 Programação
+  'Código': 'o texto do programa',
+  'Bug': 'erro no programa',
+  'Algoritmo': 'passo a passo pra resolver',
+  'Variável': 'caixinha que guarda um valor',
+  'Loop': 'repete várias vezes',
+  'Função': 'bloco de código com nome',
+  'Condição': 'o "se" do programa',
+  'Compilar': 'traduz o código pra máquina',
+
+  // 🤖 Inteligência artificial
+  'ChatGPT': 'conversa com você, da OpenAI',
+  'Gemini': 'assistente esperto do Google',
+  'Copilot': 'ajudante da Microsoft no Windows',
+  'Alexa': 'assistente de voz da Amazon',
+  'Siri': 'assistente de voz do iPhone',
+  'Claude': 'conversa com você, da Anthropic',
+  'Chatbot': 'robô que conversa no chat',
+  'Assistente virtual': 'ajudante que responde por voz',
+
+  // 📲 Coisas do celular
+  'Capinha': 'protege o celular de queda',
+  'Película': 'protege a tela de risco',
+  'Carregador': 'enche a bateria',
+  'Bateria': 'acaba quando você usa muito',
+  'Modo avião': 'desliga sinal e internet',
+  'Lanterna': 'luz do celular no escuro',
+  'Bloqueio de tela': 'senha pra abrir o celular',
+  'Botão de volume': 'aumenta e abaixa o som',
+  'Selfie': 'foto de você mesmo',
+
+  // 🔎 Apps do Google
+  'Gmail': 'o e-mail do envelope colorido',
+  'Google Maps': 'mostra o caminho no mapa',
+  'YouTube': 'vídeos com o play vermelho',
+  'Google Classroom': 'a sala de aula online',
+  'Google Meet': 'reunião por vídeo',
+  'Google Agenda': 'marca compromissos no calendário',
+  'Google Tradutor': 'passa o texto pra outra língua',
+  'Google Fotos': 'guarda suas fotos na nuvem',
+
+  // 🎨 Edição de foto e vídeo
+  'Paint': 'desenho simples do Windows',
+  'Photoshop': 'edita foto profissional, da Adobe',
+  'Canva': 'monta post e cartaz fácil',
+  'CapCut': 'edita vídeo pro TikTok',
+  'Figma': 'desenha telas de apps e sites',
+  'GIMP': 'editor de foto grátis e aberto',
+  'Premiere': 'edita vídeo profissional, da Adobe',
+  'InShot': 'edita vídeo no celular',
+  'Illustrator': 'faz logo e desenho vetorial',
+
+  // #️⃣ Símbolos do teclado
+  'Arroba': 'fica no meio do e-mail',
+  'Asterisco': 'a estrelinha do teclado',
+  'Porcentagem': 'vem depois do número no desconto',
+  'Cifrão': 'aparece antes do preço',
+  'Til': 'o chapeuzinho ondulado do ã',
+  'Barra': 'separa dia/mês/ano',
+  'Hífen': 'tracinho do guarda-chuva',
+  'Underline': 'tracinho embaixo, tipo a_b',
+  'Aspas': 'marca a fala de alguém',
+  'Parênteses': 'abre e fecha um comentário',
+
+  // 💻 Tipos de computador
+  'Notebook': 'PC que dobra e vai na mochila',
+  'Computador de mesa': 'fixo, com gabinete e monitor',
+  'Tablet': 'tela grande sem teclado',
+  'Chromebook': 'o da escola, que liga rapidinho',
+  'Smartphone': 'computador de bolso',
+  'Smartwatch': 'relógio que recebe mensagem',
+
+  // 🦾 Robótica
+  'Arduino': 'placa azul pra programar robôs',
+  'Sensor': 'sente luz, calor ou distância',
+  'Motor': 'faz a roda do robô girar',
+  'LED': 'luzinha que acende',
+  'Protoboard': 'placa de furinhos pra montar',
+  'Jumper': 'fiozinho de ligar na placa',
+  'Resistor': 'segura a corrente elétrica',
+  'Micro:bit': 'plaquinha com 25 luzinhas',
+};
+
+export const frase = (palavra) => FRASES[palavra] || palavra;

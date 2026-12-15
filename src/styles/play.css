@@ -47,6 +47,14 @@ body { display: flex; flex-direction: column; }
 .vs { font: 400 40px var(--display); color: var(--gold); transform: rotate(-6deg); }
 .duo-tip { display: flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 800; font-size: 18px; }
 .count-big { font: 400 120px var(--display); height: 1.1em; line-height: 1; }
+.chosen-level { --c: var(--muted); display: flex; align-items: center; gap: 12px; padding: 10px 22px; border-radius: 999px; background: var(--ink-2); border: 3px dashed var(--ink-4); color: var(--muted); font-weight: 800; font-size: 20px; }
+.chosen-level.on { border: 3px solid var(--c); color: var(--text); box-shadow: 0 0 30px -8px var(--c); }
+.chosen-level b { font: 400 26px var(--display); color: var(--c); }
+
+/* dificuldade da rodada (topo) */
+.level-chip { --c: #fff; display: flex; align-items: center; gap: 8px; padding: 6px 16px; border-radius: 999px; background: var(--ink-2); border: 3px solid var(--c); box-shadow: 0 0 24px -8px var(--c); font-weight: 800; white-space: nowrap; }
+.level-chip b { font: 400 20px var(--display); color: var(--c); }
+.level-chip small { color: var(--muted); font-size: 15px; }
 .count-big.beat { animation: beat 0.85s var(--ease-pop); }
 @keyframes beat { 0% { transform: scale(2.2); opacity: 0; } 30% { transform: scale(1); opacity: 1; } 100% { transform: scale(0.8); opacity: 0.15; } }
 

@@ -1,5 +1,8 @@
 import { h, wordClass } from './dom.js';
 
+// Tamanho da letra de uma frase (modo MÉDIO): quanto mais comprida, menor.
+const phraseClass = (t) => (t.length > 26 ? 'p3' : t.length > 18 ? 'p2' : 'p1');
+
 // Tabuleiro 3x3 de teclas. Usado na TV, no Chromebook de quem duela e na
 // mini-visão de quem está apostando.
 export function createBoard({ onTap } = {}) {
@@ -18,15 +21,18 @@ export function createBoard({ onTap } = {}) {
   return {
     el,
     keys,
-    setWords(ws) {
+    // phrase = true no modo MÉDIO (cada bloco é uma frase curta, não uma palavra)
+    setWords(ws, phrase = false) {
       const next = ws || Array(9).fill('');
-      if (words && next.join('|') === words.join('|')) return;
-      words = next;
+      const sig = `${phrase ? 'f' : 'p'}|${next.join('|')}`;
+      if (words === sig) return;
+      words = sig;
+      el.classList.toggle('phrases', phrase);
       keys.forEach((k, i) => {
         k.querySelector('.w').textContent = next[i] || '';
-        k.classList.remove('long', 'xlong', 'xxlong');
-        const c = next[i] ? wordClass(next[i]) : '';
-        if (c) k.classList.add(c);
+        k.classList.remove('long', 'xlong', 'xxlong', 'phrase', 'p1', 'p2', 'p3');
+        const c = !next[i] ? '' : phrase ? `phrase ${phraseClass(next[i])}` : wordClass(next[i]);
+        if (c) k.classList.add(...c.split(' '));
       });
     },
     // owner[i] = -1 | 0 | 1 ; colors/labels por integrante ; mySlot destaca o que é "meu"

@@ -123,10 +123,12 @@ export function scoreBoard(board, owner) {
 
   const groups = board.themes.map((t, g) => {
     const theme = THEME_BY_ID.get(t);
+    const cells = board.groupOf.map((gg, i) => (gg === g ? i : -1)).filter((i) => i >= 0);
     return {
       nome: theme.nome,
       icone: theme.icone,
-      cells: board.groupOf.map((gg, i) => (gg === g ? i : -1)).filter((i) => i >= 0),
+      cells,
+      words: cells.map((i) => board.words[i]), // a resposta (no MÉDIO o bloco mostrava a frase)
       slot: assign.indexOf(g),
     };
   });

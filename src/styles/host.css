@@ -1,6 +1,10 @@
 /* ================= TV / professor ================= */
 .board { container-type: inline-size; }
 .board .key { --key-base: 5cqw; border-radius: 3.4cqw; }
+/* modo MÉDIO na TV: letra da frase um pouco maior (a turma lê de longe) */
+.board .key.phrase { --key-fs: calc(var(--key-base) * 0.76); }
+.board .key.phrase.p2 { --key-fs: calc(var(--key-base) * 0.68); }
+.board .key.phrase.p3 { --key-fs: calc(var(--key-base) * 0.62); }
 
 /* controles do canto */
 .controls { position: fixed; top: 12px; right: 12px; display: flex; gap: 6px; z-index: 60; opacity: 0.35; transition: opacity 0.2s; }
@@ -73,6 +77,18 @@
 .reel.landed::after { opacity: 0; }
 .strip .item { height: 92px; display: flex; align-items: center; gap: 14px; padding: 0 16px; font: 800 26px var(--body); white-space: nowrap; overflow: hidden; }
 .vs { font: 400 clamp(40px, 5vw, 90px) var(--display); color: var(--gold); text-shadow: 0 6px 0 #8a6d00; transform: rotate(-6deg); }
+/* roleta da dificuldade */
+.level-draw { display: flex; flex-direction: column; align-items: center; gap: 1.2vh; opacity: 0.25; transform: scale(0.94); transition: opacity 0.4s, transform 0.5s var(--ease-pop); }
+.level-draw.on { opacity: 1; transform: none; }
+.level-label { font: 400 clamp(18px, 1.6vw, 30px) var(--display); color: var(--muted); letter-spacing: 0.06em; }
+.level-draw.landed .level-label { color: var(--text); }
+.reel.level-reel { width: clamp(300px, 26vw, 470px); height: 110px; }
+.strip .item.lv-item { height: 110px; justify-content: center; gap: 16px; font: 400 clamp(30px, 2.8vw, 50px) var(--display); color: var(--c); }
+.lv-item .lv-ico { font-size: 0.8em; }
+.lv-item small { font: 800 clamp(14px, 1.1vw, 20px) var(--body); color: var(--muted); align-self: center; }
+.level-tag { --c: #fff; display: inline-flex; align-items: center; gap: 6px; margin-left: 16px; padding: 4px 14px; border-radius: 999px; border: 3px solid var(--c); color: var(--c); font-size: 0.85em; vertical-align: middle; box-shadow: 0 0 24px -8px var(--c); }
+.level-tag small { color: var(--muted); font: 800 0.6em var(--body); }
+
 .countdown { font: 400 clamp(120px, 16vw, 260px) var(--display); color: #fff; height: 1.1em; line-height: 1; text-shadow: 0 10px 0 rgba(0, 0, 0, 0.35); }
 .countdown.beat { animation: beat 0.85s var(--ease-pop); }
 @keyframes beat { 0% { transform: scale(2.2); opacity: 0; } 30% { transform: scale(1); opacity: 1; } 100% { transform: scale(0.8); opacity: 0.15; } }

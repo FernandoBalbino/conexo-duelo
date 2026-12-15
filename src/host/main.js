@@ -6,7 +6,7 @@ import { createBoard, playReveal } from '../shared/board.js';
 import { confetti, sfx, isMuted, setMuted, unlockAudio } from '../shared/fx.js';
 import { createPots, createChipRain } from '../three/chips.js';
 import { publicThemes, DEFAULT_THEMES } from '../../server/bank.js';
-import { TEAM, ROUND_TIMES, CHIP_OPTIONS, MIN_PLAYERS, SORTEIO_MS } from '../../shared/constants.js';
+import { TEAM, ROUND_TIMES, CHIP_OPTIONS, MIN_PLAYERS, SORTEIO_MS, LEVELS, LEVEL_SPIN_AT, LEVEL_STOP_AT, levelById } from '../../shared/constants.js';
 
 const app = $('#app');
 const STORE = 'conexo.host';
@@ -266,12 +266,48 @@ const VIEWS = {
       }
       return reel;
     });
+    // Caça-níquel da dificuldade: gira depois que as duplas param.
+    const lvl = levelById(s.duel.level);
+    const LITEM = 110;
+    const seq = Array.from({ length: 21 }, (_, i) => LEVELS[i % 2]);
+    seq.push(lvl);
+    const lstrip = h('div.strip', {}, seq.map((l) => h('div.item.lv-item', { '--c': l.cor }, h('span.lv-ico', {}, l.icone), h('b', {}, l.nome), h('small', {}, l.dica))));
+    const lreel = h('div.reel.level-reel', { '--c': lvl.cor }, lstrip);
+    const levelBox = h('div.level-draw', {}, h('div.level-label', {}, '🎰 DIFICULDADE'), lreel);
+    const lfinal = -(seq.length - 1) * LITEM;
+    const spinLeft = LEVEL_SPIN_AT - elapsed();
+    const landLeft = LEVEL_STOP_AT - elapsed();
+    const land = () => {
+      lreel.classList.add('landed');
+      levelBox.classList.add('landed');
+      sfx.land();
+      sfx.go();
+    };
+    if (landLeft <= 0) {
+      levelBox.classList.add('on');
+      lstrip.style.transform = `translateY(${lfinal}px)`;
+      lreel.classList.add('landed');
+      levelBox.classList.add('landed');
+    } else {
+      const spin = () => {
+        levelBox.classList.add('on');
+        const ms = LEVEL_STOP_AT - elapsed();
+        requestAnimationFrame(() => {
+          lstrip.style.transition = `transform ${Math.max(0, ms)}ms cubic-bezier(.12,.75,.2,1)`;
+          lstrip.style.transform = `translateY(${lfinal}px)`;
+        });
+      };
+      if (spinLeft <= 0) spin();
+      else timers.push(setTimeout(spin, spinLeft));
+      timers.push(setTimeout(land, landLeft));
+    }
     const spinSound = setInterval(() => {
-      if (elapsed() < stopAt[3]) sfx.reel();
-      else clearInterval(spinSound);
+      const e = elapsed();
+      if (e < stopAt[3] || (e >= LEVEL_SPIN_AT && e < LEVEL_STOP_AT)) sfx.reel();
+      else if (e >= LEVEL_STOP_AT) clearInterval(spinSound);
     }, 110);
     const big = h('div.countdown');
-    for (const [n, at] of [['3', 4500], ['2', 5400], ['1', 6300]]) {
+    for (const [n, at] of [['3', SORTEIO_MS - 2700], ['2', SORTEIO_MS - 1800], ['1', SORTEIO_MS - 900]]) {
       const left = at - elapsed();
       if (left > 0) timers.push(setTimeout(() => {
         big.textContent = n;
@@ -285,6 +321,7 @@ const VIEWS = {
     app.append(h('div.sorteio', {},
       h('div.round-tag', {}, `RODADA ${s.round}`, h('small', {}, ` / ${s.config.rounds}`)),
       h('div.draw', {}, side(0), h('div.vs', {}, 'VS'), side(1)),
+      levelBox,
       big));
     return { destroy: () => { timers.forEach(clearTimeout); clearInterval(spinSound); } };
   },
@@ -298,8 +335,10 @@ const VIEWS = {
 
     const ring = timerRing();
     const betsTag = h('div.bets-tag');
+    const lvl = levelById(s.duel.level);
     const head = h('div.arena-head', {},
-      h('div.round-tag', {}, `RODADA ${s.round}`, h('small', {}, ` / ${s.config.rounds}`)),
+      h('div.round-tag', {}, `RODADA ${s.round}`, h('small', {}, ` / ${s.config.rounds}`),
+        h('span.level-tag', { '--c': lvl.cor }, `${lvl.icone} ${lvl.nome}`, h('small', {}, ` · ${lvl.dica}`))),
       ring.el,
       betsTag);
 
@@ -371,7 +410,7 @@ const VIEWS = {
       st.duel.pairs.forEach((pair, pi) => {
         const P = panels[pi];
         const members = pair.members.map((id) => playerById(st, id));
-        P.board.setWords(pair.words);
+        P.board.setWords(pair.words, st.duel.level === 'medio');
         P.board.setOwner(pair.owner, TEAM[pi].membros, members.map((m) => initials(m?.name)));
         P.tags.forEach((t, slot) => {
           const m = members[slot];
@@ -440,8 +479,9 @@ const VIEWS = {
             res.decoys.forEach((i) => P.board.reveal(i, 'joker', false));
             res.status.forEach((stt, i) => stt === 'miss' && P.board.reveal(i, 'miss', false));
             const words = st.duel.pairs[pi].words;
+            // g.words = as palavras (no MÉDIO os blocos mostravam as frases: aqui aparece a resposta)
             P.groups.replaceChildren(...res.groups.map((g) => h('div.group.rise', { '--c': TEAM[pi].membros[g.slot] },
-              h('span.gi', {}, g.icone), h('b', {}, g.nome), h('span.gw', {}, g.cells.map((c) => words[c]).join(' · ')))));
+              h('span.gi', {}, g.icone), h('b', {}, g.nome), h('span.gw', {}, (g.words || g.cells.map((c) => words[c])).join(' · ')))));
           });
         },
         onWinner: (anim) => {

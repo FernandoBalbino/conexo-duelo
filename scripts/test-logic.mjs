@@ -4,6 +4,7 @@ import { Room } from '../server/game.js';
 import { makeBoard, scoreBoard } from '../server/board.js';
 import { drawDuel, recordDuel } from '../server/draw.js';
 import { THEMES, DEFAULT_THEMES, conflict } from '../server/bank.js';
+import { FRASES } from '../server/frases.js';
 
 // 1) Banco: nenhuma palavra repetida entre temas.
 const seen = new Map();
@@ -103,4 +104,38 @@ const chips = (id) => room.players.get(id).chips;
 assert.equal(chips(bettors[0]), 130); // apostou 30 e ganhou o dobro
 assert.equal(chips(bettors[1]), 80); // perdeu 20
 assert.equal(chips(A.members[0]) + chips(A.members[1]), 230); // 100+100 + pote de 30 dividido
+assert.deepEqual(r.pairs[0].groups.map((g) => g.words.length), [3, 3]); // a resposta vai junto no resultado
+
+// 6) Modo MÉDIO: toda palavra tem frase curta, sem dizer a própria palavra.
+const norm = (x) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+for (const t of THEMES) for (const w of t.palavras) {
+  const f = FRASES[w];
+  assert.ok(f, `palavra sem frase: ${w}`);
+  assert.ok(f.length <= 34, `frase longa demais: ${f}`);
+  assert.ok(!norm(f).includes(norm(w)), `a frase entrega a palavra: ${w} → ${f}`);
+}
+assert.equal(new Set(Object.values(FRASES)).size, Object.keys(FRASES).length, 'frase repetida');
+assert.equal(Object.keys(FRASES).length, seen.size, 'frase de palavra que não está no banco');
+
+// 7) Dificuldade: a cada 2 rodadas sai um FÁCIL e um MÉDIO; no MÉDIO os blocos mostram as frases.
+const lv = new Room('NIVL', {}, () => {});
+['Ana', 'Bia', 'Caio', 'Duda', 'Edu'].forEach((n, i) => lv.join(n, `l${i}`));
+lv.config.rounds = 20;
+const levels = [];
+for (let k = 0; k < 20; k++) {
+  if (k === 0) lv.start();
+  else { lv.forceEnd(); lv.next(); }
+  lv.clearTimers();
+  const d = lv.duel;
+  levels.push(d.level);
+  for (const pair of d.pairs) {
+    const shown = pair.board.labels;
+    assert.deepEqual(shown, d.level === 'medio' ? pair.board.words.map((w) => FRASES[w]) : pair.board.words);
+  }
+  lv.startDuel();
+  assert.deepEqual(lv.snapshot().duel.pairs[0].words, d.pairs[0].board.labels);
+  assert.equal(lv.snapshot().duel.level, d.level);
+}
+for (let k = 0; k < 20; k += 2) assert.notEqual(levels[k], levels[k + 1], `rodadas ${k + 1} e ${k + 2} com a mesma dificuldade`);
+console.log('dificuldades:', levels.map((x) => (x === 'medio' ? 'M' : 'F')).join(''));
 console.log('✔ tudo certo');

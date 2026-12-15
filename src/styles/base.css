@@ -83,6 +83,11 @@ input { font: inherit; }
 .key.long { --key-fs: calc(var(--key-base, 22px) * 0.8); }
 .key.xlong { --key-fs: calc(var(--key-base, 22px) * 0.66); }
 .key.xxlong { --key-fs: calc(var(--key-base, 22px) * 0.56); }
+/* modo MÉDIO: frase curta no lugar da palavra */
+.key.phrase { text-transform: none; letter-spacing: 0; font-weight: 700; line-height: 1.12; overflow: hidden; --key-fs: calc(var(--key-base, 22px) * 0.66); }
+.key.phrase.p2 { --key-fs: calc(var(--key-base, 22px) * 0.58); }
+.key.phrase.p3 { --key-fs: calc(var(--key-base, 22px) * 0.52); }
+.key.phrase .w { hyphens: none; }
 .key.picked {
   background: linear-gradient(180deg, color-mix(in srgb, var(--c), #fff 22%) 0%, var(--c) 100%);
   color: #fff;
